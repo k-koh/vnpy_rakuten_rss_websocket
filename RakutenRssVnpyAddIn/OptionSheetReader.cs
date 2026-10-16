@@ -23,10 +23,12 @@ public static class OptionSheetReader
         List<OptionRow> list = new List<OptionRow>();
         dynamic sheet = FindSettingsSheet();
         if (sheet == null) return list;
-        // Call data: AN~BF (columns 40~58), Put data: BH~BZ (columns 60~78)
+        // Call data: AN~BG (columns 40~59), Put data: BH~CA (columns 60~79)
+        // 末尾の BG / CA は建玉残高。=RssFOPMarket(code,"建玉") を入れておく
+        // （OptionSymbolSetup.bas の AddOpenInterestColumns が書く）。
         // We'll use Excel column letters for mapping
-        string[] callCols = { "AN", "AO", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AW", "AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE", "BF" };
-        string[] putCols  = { "BH", "BI", "BJ", "BK", "BL", "BM", "BN", "BO", "BP", "BQ", "BR", "BS", "BT", "BU", "BV", "BW", "BX", "BY", "BZ" };
+        string[] callCols = { "AN", "AO", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AW", "AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE", "BF", "BG" };
+        string[] putCols  = { "BH", "BI", "BJ", "BK", "BL", "BM", "BN", "BO", "BP", "BQ", "BR", "BS", "BT", "BU", "BV", "BW", "BX", "BY", "BZ", "CA" };
 
         for (int row = FirstRow; row <= LastRow; row++)
         {
@@ -54,7 +56,8 @@ public static class OptionSheetReader
                     OpeningPrice = Get(sheet, callCols[15], row),
                     HighPrice = Get(sheet, callCols[16], row),
                     LowPrice = Get(sheet, callCols[17], row),
-                    PreviousClose = Get(sheet, callCols[18], row)
+                    PreviousClose = Get(sheet, callCols[18], row),
+                    OpenInterest = Get(sheet, callCols[19], row)
                 };
                 list.Add(obj);
             }
@@ -82,7 +85,8 @@ public static class OptionSheetReader
                     OpeningPrice = Get(sheet, putCols[15], row),
                     HighPrice = Get(sheet, putCols[16], row),
                     LowPrice = Get(sheet, putCols[17], row),
-                    PreviousClose = Get(sheet, putCols[18], row)
+                    PreviousClose = Get(sheet, putCols[18], row),
+                    OpenInterest = Get(sheet, putCols[19], row)
                 };
                 list.Add(obj);
             }
@@ -185,6 +189,39 @@ public static class OptionSheetReader
         return contracts;
     }
 
+
+    /// <summary>
+    /// 設定シート全体の建玉残高を {限月-売買区分-権利行使価格: 残高} で返す。
+    /// キーは ReadSymbolNames と同じ形（例: 26-11-C-68000）。
+    /// 建玉は1日1回しか変わらないので、配信ではなくこの一括読みで渡す。
+    /// </summary>
+    public static Dictionary<string, string> ReadOpenInterest()
+    {
+        Dictionary<string, string> result = new Dictionary<string, string>();
+        dynamic sheet = FindSettingsSheet();
+        if (sheet == null) return result;
+        // 銘柄コード, 限月, 売買区分, 権利行使価格, 建玉残高
+        string[] callCols = { "AN", "AQ", "AR", "AS", "BG" };
+        string[] putCols  = { "BH", "BK", "BL", "BM", "CA" };
+
+        for (int row = FirstRow; row <= LastRow; row++)
+        {
+            foreach (string[] cols in new[] { callCols, putCols })
+            {
+                var symbol = Get(sheet, cols[0], row);
+                if (string.IsNullOrWhiteSpace(symbol)) continue;
+
+                string openInterest = Get(sheet, cols[4], row);
+                if (string.IsNullOrWhiteSpace(openInterest)) continue;
+
+                string DerivMonth  = Get(sheet, cols[1], row);
+                string PutOrCall   = Get(sheet, cols[2], row);
+                string StrikePrice = Get(sheet, cols[3], row);
+                result[$"{DerivMonth}-{PutOrCall}-{StrikePrice}"] = openInterest;
+            }
+        }
+        return result;
+    }
 
     public static Dictionary<string, string> ReadSymbolNames()
     {

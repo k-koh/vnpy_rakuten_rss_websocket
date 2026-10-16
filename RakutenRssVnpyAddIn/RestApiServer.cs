@@ -180,6 +180,25 @@ public class RestApiServer
             }
         }
         /////////////////////////////////////////////////////
+        // 建玉残高一括取得API
+        /////////////////////////////////////////////////////
+        // 建玉はJPXが引け後に1日1回出す値。配信は登録銘柄しか流れないので、
+        // 設定シート全体をここでまとめて返す（kabusが受け持つ内側の行使価格も
+        // こちらから取る）。
+        else if (path == "/rakutenapi/openinterest" && method == "GET")
+        {
+            try
+            {
+                var openInterest = OptionSheetReader.ReadOpenInterest();
+                response = JsonConvert.SerializeObject(openInterest);
+            }
+            catch (Exception ex)
+            {
+                statusCode = 500;
+                response = $"{{\"error\":\"open interest read failed\",\"message\":\"{ex.Message}\"}}";
+            }
+        }
+        /////////////////////////////////////////////////////
         // 日経平均VI指数取得API
         /////////////////////////////////////////////////////
         else if (path == "/rakutenapi/vi" && method == "GET")

@@ -22,6 +22,8 @@ public class OptionRow
     public string HighPrice { get; set; }
     public string LowPrice { get; set; }
     public string PreviousClose { get; set; }
+    // 建玉残高。JPXが引け後に1日1回出す値。
+    public string OpenInterest { get; set; }
 
     public string ToJson()
     {
