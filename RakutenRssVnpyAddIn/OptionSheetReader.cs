@@ -293,7 +293,7 @@ public static class OptionSheetReader
 
             var month2Future = new VICalculator.UnderlyingData
             {
-                Price = GetFuturePrice(sheet, 11),
+                Price = GetMonth2FuturePrice(sheet, 11),
                 ExpiryDate = VICalculator.ParseExpiryDate(Get(sheet, "AQ", 11), DateTime.Now.Year)
             };
 
@@ -339,6 +339,24 @@ public static class OptionSheetReader
         double sell = ParseDouble(Get(sheet, "AV", row));
         double buy  = ParseDouble(Get(sheet, "AX", row));
         if (sell > 0 && buy > 0) return (sell + buy) / 2.0;
+
+        return ParseDouble(Get(sheet, "BF", row));
+    }
+
+    private const double Month2MaxSpread = 100;
+
+    /// <summary>
+    /// 2限先物は約定が少ないので気配を優先する:
+    /// 売買気配の仲値(AV/AX, 差 ≤ 100) → 現在値(AZ) → 前日終値(BF)。
+    /// </summary>
+    private static double GetMonth2FuturePrice(dynamic sheet, int row)
+    {
+        double sell = ParseDouble(Get(sheet, "AV", row));
+        double buy  = ParseDouble(Get(sheet, "AX", row));
+        if (sell > 0 && buy > 0 && sell - buy <= Month2MaxSpread) return (sell + buy) / 2.0;
+
+        double current = ParseDouble(Get(sheet, "AZ", row));
+        if (current > 0) return current;
 
         return ParseDouble(Get(sheet, "BF", row));
     }
