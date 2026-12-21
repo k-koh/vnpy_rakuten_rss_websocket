@@ -287,13 +287,13 @@ public static class OptionSheetReader
             // Row 10 = Month 1 Future, Row 11 = Month 2 Future
             var month1Future = new VICalculator.UnderlyingData
             {
-                Price = ParseDouble(Get(sheet, "AZ", 10)), // CurrentPrice from Call side
+                Price = GetFuturePrice(sheet, 10),
                 ExpiryDate = VICalculator.ParseExpiryDate(Get(sheet, "AQ", 10), DateTime.Now.Year)
             };
 
             var month2Future = new VICalculator.UnderlyingData
             {
-                Price = ParseDouble(Get(sheet, "AZ", 11)), // CurrentPrice from Call side
+                Price = GetFuturePrice(sheet, 11),
                 ExpiryDate = VICalculator.ParseExpiryDate(Get(sheet, "AQ", 11), DateTime.Now.Year)
             };
 
@@ -325,6 +325,22 @@ public static class OptionSheetReader
             AddinMain.Log($"[OptionSheetReader] Error calculating VI: {ex.Message}\n{ex.StackTrace}");
             return 0;
         }
+    }
+
+    /// <summary>
+    /// 先物価格: 現在値(AZ) → 売買気配の仲値(AV/AX) → 前日終値(BF) の順で使う。
+    /// 夜間開始直後など約定が無いと現在値が空/0 になり、VIが壊れるため。
+    /// </summary>
+    private static double GetFuturePrice(dynamic sheet, int row)
+    {
+        double current = ParseDouble(Get(sheet, "AZ", row));
+        if (current > 0) return current;
+
+        double sell = ParseDouble(Get(sheet, "AV", row));
+        double buy  = ParseDouble(Get(sheet, "AX", row));
+        if (sell > 0 && buy > 0) return (sell + buy) / 2.0;
+
+        return ParseDouble(Get(sheet, "BF", row));
     }
 
     /// <summary>
