@@ -361,6 +361,22 @@ public static class OptionSheetReader
         return ParseDouble(Get(sheet, "BF", row));
     }
 
+    // 売買気配の差 / 仲値 の上限。これを超える気配はVI計算に使わない。
+    private const double MaxSpreadToMid = 1.0;
+
+    /// <summary>
+    /// VI計算用のオプション価格（仲値）。使えない気配は 0 を返す。
+    /// 売・買どちらかが無い、または 差 > 仲値 × MaxSpreadToMid の気配は除外する。
+    /// 夜間開始直後の「売2000/買0」「売1305/買3」のような仮の気配でVIが跳ねるため。
+    /// </summary>
+    private static double GetQuoteMid(double sell, double buy)
+    {
+        if (sell <= 0 || buy <= 0) return 0;
+        double mid = (sell + buy) / 2.0;
+        if (sell - buy > mid * MaxSpreadToMid) return 0;
+        return mid;
+    }
+
     /// <summary>
     /// Read option data for VI calculation from specified row range
     /// </summary>
@@ -381,15 +397,7 @@ public static class OptionSheetReader
                 double strike = ParseDouble(Get(sheet, callCols[1], row));
                 double sell = ParseDouble(Get(sheet, callCols[2], row));
                 double buy = ParseDouble(Get(sheet, callCols[3], row));
-                
-                // Calculate mid price: average of bid and ask if both exist, otherwise use whichever exists
-                double mid = 0;
-                if (sell > 0 && buy > 0)
-                    mid = (sell + buy) / 2.0;
-                else if (sell > 0)
-                    mid = sell;
-                else if (buy > 0)
-                    mid = buy;
+                double mid = GetQuoteMid(sell, buy);
 
                 if (mid > 0 && strike > 0)
                 {
@@ -410,15 +418,7 @@ public static class OptionSheetReader
                 double strike = ParseDouble(Get(sheet, putCols[1], row));
                 double sell = ParseDouble(Get(sheet, putCols[2], row));
                 double buy = ParseDouble(Get(sheet, putCols[3], row));
-                
-                // Calculate mid price
-                double mid = 0;
-                if (sell > 0 && buy > 0)
-                    mid = (sell + buy) / 2.0;
-                else if (sell > 0)
-                    mid = sell;
-                else if (buy > 0)
-                    mid = buy;
+                double mid = GetQuoteMid(sell, buy);
 
                 if (mid > 0 && strike > 0)
                 {
