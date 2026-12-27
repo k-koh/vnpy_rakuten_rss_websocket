@@ -73,6 +73,31 @@ public class VICalculator
     }
 
     /// <summary>
+    /// 1つの限月だけのVI。30日への補間をせず、その限月の残存期間の分散を
+    /// そのまま年率にする: sqrt(σ²) × 100。
+    /// 日経VI(30日)は残存が短くなると1限月の比重がほぼ0になるので、
+    /// 1限月のオプションの動きを見るにはこちらを使う。
+    /// </summary>
+    public static double CalculateSingleTermVI(
+        UnderlyingData term,
+        List<OptionData> options,
+        DateTime currentTime)
+    {
+        try
+        {
+            double T = (term.ExpiryDate - currentTime).TotalMinutes / MINUTES_PER_YEAR;
+            if (T <= 0 || term.Price <= 0) return 0;
+
+            return Math.Sqrt(CalculateVariance(options, term.Price, T)) * 100.0;
+        }
+        catch (Exception ex)
+        {
+            AddinMain.Log($"[VICalculator] Error calculating single-term VI: {ex.Message}");
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// Calculate variance for a single expiration using CBOE methodology
     /// </summary>
     private static double CalculateVariance(List<OptionData> options, double F, double T)

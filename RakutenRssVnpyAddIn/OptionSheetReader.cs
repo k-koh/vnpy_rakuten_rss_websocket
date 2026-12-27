@@ -95,8 +95,9 @@ public static class OptionSheetReader
         var viSymbol = "NVI-E";
         if (!string.IsNullOrWhiteSpace(viSymbol))
         {
-            double viValue = OptionSheetReader.CalculateNikkeiVI();
+            double viValue = OptionSheetReader.CalculateNikkeiVI(out double viM1Value);
             string vi = viValue.ToString("F2"); // Convert to string with 2 decimal places
+            list.Add(CreateViM1Row(viM1Value.ToString("F2")));
             var obj = new OptionRow
             {
                 Symbol = viSymbol,
@@ -122,6 +123,36 @@ public static class OptionSheetReader
             list.Add(obj);
         }
         return list;
+    }
+
+    // 1限月だけのVI。銘柄名の問い合わせキーは "vi-m1-V-1"。
+    private const string ViM1Symbol = "NVI-M1";
+    private const string ViM1DerivMonth = "vi-m1";
+
+    private static OptionRow CreateViM1Row(string vi)
+    {
+        return new OptionRow
+        {
+            Symbol = ViM1Symbol,
+            SymbolName  = ViM1Symbol,
+            TradingUnit = "1",
+            DerivMonth  = ViM1DerivMonth,
+            PutOrCall   = "V",
+            StrikePrice = "0",
+            TradeStart  = "",
+            TradeEnd    = "2026/02/12",
+            Sell1_Price = vi,
+            Sell1_Qty   = "1",
+            Buy1_Price  = vi,
+            Buy1_Qty    = "1",
+            CurrentPrice= vi,
+            TradingVolume="0",
+            TradingValue="0",
+            OpeningPrice= vi,
+            HighPrice   = vi,
+            LowPrice    = vi,
+            PreviousClose= vi
+        };
     }
 
     public static Dictionary<string, OptionContract> ReadOptionContracts()
@@ -186,6 +217,18 @@ public static class OptionSheetReader
             };
             contracts[viSymbol] = contract;
         }
+        // StrikePrice は "0" のまま。0以外だと vnpy 側がオプションとして登録する。
+        contracts[ViM1Symbol] = new OptionContract
+        {
+            Symbol = ViM1Symbol,
+            SymbolName  = ViM1Symbol,
+            TradingUnit = "1",
+            DerivMonth  = ViM1DerivMonth,
+            PutOrCall   = "V",
+            StrikePrice = "0",
+            TradeStart  = "",
+            TradeEnd    = "2026/02/12"
+        };
         return contracts;
     }
 
@@ -266,6 +309,7 @@ public static class OptionSheetReader
             string name = $"{DerivMonth}-{PutOrCall}-{StrikePrice}";
             names[name] = viSymbol;
         }
+        names[$"{ViM1DerivMonth}-V-1"] = ViM1Symbol;
 
         return names;
     }
@@ -277,6 +321,16 @@ public static class OptionSheetReader
     /// </summary>
     public static double CalculateNikkeiVI()
     {
+        return CalculateNikkeiVI(out _);
+    }
+
+    /// <summary>
+    /// 日経VI(30日)と、同じ読み取りから1限月だけのVI(viM1)も計算する。
+    /// シートの読み取りが重いので、2回読まずに1回で両方出す。
+    /// </summary>
+    public static double CalculateNikkeiVI(out double viM1)
+    {
+        viM1 = 0;
         try
         {
             dynamic sheet = FindSettingsSheet();
@@ -304,6 +358,9 @@ public static class OptionSheetReader
             var month1Options = ReadOptionsForVI(sheet, Month1StartRow, Month1EndRow);
             //AddinMain.Log($"[VI] Month1 Options count: {month1Options.Count}");
             
+            // 2限月の値が無くても出せるよう、先に計算する
+            viM1 = VICalculator.CalculateSingleTermVI(month1Future, month1Options, DateTime.Now);
+
             // Read month 2 options (rows 102-190)
             var month2Options = ReadOptionsForVI(sheet, Month2StartRow, Month2EndRow);
             //AddinMain.Log($"[VI] Month2 Options count: {month2Options.Count}");
